@@ -21,3 +21,7 @@ output "master_secret_arn" {
 output "db_security_group_id" {
   value = aws_security_group.postgres.id
 }
+
+output "phase4_execution_table_names" {
+  value = { for environment, table in aws_dynamodb_table.phase4_execution : environment => table.name }
+}
