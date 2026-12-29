@@ -5,6 +5,13 @@ resource "aws_s3_object" "database_bootstrap_script" {
   etag   = filemd5("${path.module}/bootstrap_databases.py")
 }
 
+resource "aws_s3_object" "phase4_database_bootstrap_script" {
+  bucket = "fiap-tfstate-456687462806"
+  key    = "fiap/bootstrap/bootstrap_phase4_databases.py"
+  source = "${path.module}/bootstrap_phase4_databases.py"
+  etag   = filemd5("${path.module}/bootstrap_phase4_databases.py")
+}
+
 resource "aws_security_group" "database_bootstrap" {
   name        = "fiap-database-bootstrap"
   description = "Temporary CodeBuild access to private RDS"
@@ -99,9 +106,12 @@ resource "aws_iam_role_policy" "database_bootstrap" {
         Resource = "${aws_cloudwatch_log_group.database_bootstrap.arn}:*"
       },
       {
-        Effect   = "Allow"
-        Action   = "s3:GetObject"
-        Resource = "arn:aws:s3:::fiap-tfstate-456687462806/${aws_s3_object.database_bootstrap_script.key}"
+        Effect = "Allow"
+        Action = "s3:GetObject"
+        Resource = [
+          "arn:aws:s3:::fiap-tfstate-456687462806/${aws_s3_object.database_bootstrap_script.key}",
+          "arn:aws:s3:::fiap-tfstate-456687462806/${aws_s3_object.phase4_database_bootstrap_script.key}"
+        ]
       },
       {
         Effect = "Allow"
@@ -141,7 +151,9 @@ resource "aws_codebuild_project" "database_bootstrap" {
         install = { commands = ["python -m pip install --quiet boto3 psycopg2-binary bcrypt"] }
         build = { commands = [
           "aws s3 cp s3://fiap-tfstate-456687462806/${aws_s3_object.database_bootstrap_script.key} /tmp/bootstrap_databases.py",
-          "python /tmp/bootstrap_databases.py"
+          "python /tmp/bootstrap_databases.py",
+          "aws s3 cp s3://fiap-tfstate-456687462806/${aws_s3_object.phase4_database_bootstrap_script.key} /tmp/bootstrap_phase4_databases.py",
+          "python /tmp/bootstrap_phase4_databases.py"
         ] }
       }
     })
